@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Progress Tracker - 300 points</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 15px;
+        background-color: #f8fff8;
+        color: #2d5016;
+        line-height: 1.4;
+      }
+
+      .progress-summary {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(76, 175, 80, 0.2);
+        text-align: center;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 25px;
+        background-color: #e8f5e8;
+        border-radius: 12px;
+        margin: 15px 0;
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: #4caf50;
+        transition: width 0.3s ease;
+        border-radius: 12px;
+      }
+
+      .category {
+        background: white;
+        margin-bottom: 15px;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(76, 175, 80, 0.15);
+      }
+
+      .category-header {
+        background: #4caf50;
+        color: white;
+        padding: 12px 15px;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: bold;
+      }
+
+      .category-content {
+        padding: 0;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.3s ease;
+      }
+
+      .category.expanded .category-content {
+        padding: 15px;
+        max-height: 5000px;
+      }
+
+      .task {
+        display: block;
+        padding: 10px 0;
+        border-bottom: 1px solid #f0f0f0;
+        position: relative;
+      }
+
+      .task:last-child {
+        border-bottom: none;
+      }
+
+      .task-main {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 5px;
+      }
+
+      .task-text {
+        flex: 1;
+        margin-right: 15px;
+      }
+
+      .english-text {
+        font-weight: normal;
+        color: #333;
+        margin-bottom: 3px;
+      }
+
+      .russian-text {
+        font-size: 0.85em;
+        color: #666;
+        font-style: italic;
+      }
+
+      .task-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 150px;
+      }
+
+      .completion-slider {
+        width: 80px;
+        height: 6px;
+        background: #e0e0e0;
+        border-radius: 3px;
+        position: relative;
+        cursor: pointer;
+      }
+
+      .completion-fill {
+        height: 100%;
+        background: #4caf50;
+        border-radius: 3px;
+        transition: width 0.2s ease;
+      }
+
+      .completion-percentage {
+        font-size: 0.8em;
+        color: #2d5016;
+        font-weight: bold;
+        min-width: 30px;
+        text-align: center;
+      }
+
+      .points-info {
+        background: #4caf50;
+        color: white;
+        padding: 3px 8px;
+        border-radius: 10px;
+        font-size: 0.8em;
+        font-weight: bold;
+        min-width: 60px;
+        text-align: center;
+      }
+
+      .completed .points-info {
+        background: #2e7d32;
+      }
+
+      .partially-completed .points-info {
+        background: #ff9800;
+      }
+
+      .category-score {
+        background: rgba(255, 255, 255, 0.3);
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 0.9em;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin: 20px 0;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+
+      button {
+        padding: 10px 16px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        background: #4caf50;
+        color: white;
+        transition: background 0.2s ease;
+      }
+
+      button:hover {
+        background: #45a049;
+      }
+
+      #resetBtn {
+        background: #f44336;
+      }
+
+      #resetBtn:hover {
+        background: #d32f2f;
+      }
+
+      #exportBtn {
+        background: #2196f3;
+      }
+
+      #exportBtn:hover {
+        background: #1976d2;
+      }
+
+      h1 {
+        color: #2e7d32;
+        margin: 0 0 5px 0;
+        font-size: 1.5em;
+      }
+
+      .subtitle {
+        color: #666;
+        margin: 0;
+        font-size: 1em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="progress-summary">
+      <h1>Progress Tracker</h1>
+      <div class="subtitle">Maximum: 300 points</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div id="progressText">0/300 points (0%)</div>
+    </div>
+
+    <div class="controls">
+      <button id="saveBtn">Сохранить</button>
+      <button id="resetBtn">Сбросить</button>
+      <button id="exportBtn">Экспорт</button>
+    </div>
+
+    <div id="categoriesContainer">
+      <!-- Categories will be generated here -->
+    </div>
+
+    <script>
+      const tasksData = [
+        {
+          name: "Core Game Logic",
+          points: 85,
+          tasks: [
+            {
+              name: "Pair validation - identical numbers: Correctly identifies pairs of same numbers",
+              points: 8,
+              ru: "Проверка пар - одинаковые числа: Корректно идентифицирует пары одинаковых чисел",
+            },
+            {
+              name: "Pair validation - sum to 10: Correctly identifies pairs that sum to 10",
+              points: 7,
+              ru: "Проверка пар - сумма 10: Корректно идентифицирует пары, сумма которых равна 10",
+            },
+            {
+              name: "Scoring - identical pairs: Awards exactly 1 point for matching identical numbers",
+              points: 5,
+              ru: "Подсчет очков - одинаковые пары: Начисляет 1 очко за совпадение одинаковых чисел",
+            },
+            {
+              name: "Scoring - sum pairs: Awards exactly 2 points for numbers summing to 10",
+              points: 5,
+              ru: "Подсчет очков - пары по сумме: Начисляет 2 очка за числа, сумма которых равна 10",
+            },
+            {
+              name: "Scoring - bonus pairs: Awards exactly 3 points for pairs of fives",
+              points: 5,
+              ru: "Подсчет очков - бонусные пары: Начисляет 3 очка за пары пятерок",
+            },
+            {
+              name: "Win condition detection: Correctly ends game when score reaches 100+",
+              points: 5,
+              ru: "Определение условия победы: Корректно завершает игру при достижении 100+ очков",
+            },
+            {
+              name: "Lose condition detection: No moves: Correctly ends game when no moves available and no assists left",
+              points: 5,
+              ru: "Определение условия проигрыша: Нет ходов - завершает игру при отсутствии ходов и подсказок",
+            },
+            {
+              name: "Lose condition detection: Grid limit: Correctly ends game when the 50-line grid limit is reached",
+              points: 5,
+              ru: "Определение условия проигрыша: Лимит сетки - завершает игру при достижении лимита в 50 строк",
+            },
+            {
+              name: "Grid boundary rules: Implements proper row boundary pair matching (last number of one row can pair with the first number of the next row)",
+              points: 5,
+              ru: "Правила границ сетки: Реализует корректное сопоставление пар между строками",
+            },
+            {
+              name: "50-line limit enforcement: Prevents adding numbers beyond grid limit",
+              points: 5,
+              ru: "Ограничение в 50 строк: Предотвращает добавление чисел сверх лимита сетки",
+            },
+            {
+              name: "Assist tools implementation: Hints: Shows the number of currently available valid moves (maximum display: '5+')",
+              points: 5,
+              ru: "Инструменты помощи: Подсказки - показывает количество доступных ходов (макс. '5+')",
+            },
+            {
+              name: "Assist tools implementation: Revert: Undoes the last move (single-step undo, limited to one use per turn)",
+              points: 5,
+              ru: "Инструменты помощи: Отмена - отменяет последний ход (одна отмена за ход)",
+            },
+            {
+              name: "Assist tools implementation: Add Numbers: Appends new numbers to the grid according to the current mode (max 10 uses per game)",
+              points: 10,
+              ru: "Инструменты помощи: Добавление чисел - добавляет числа согласно текущему режиму (макс. 10 раз за игру)",
+            },
+            {
+              name: "Assist tools implementation: Shuffle: Randomly rearranges existing numbers on the board (max 5 uses per game)",
+              points: 5,
+              ru: "Инструменты помощи: Перемешивание - случайно переставляет числа на поле (макс. 5 раз за игру)",
+            },
+            {
+              name: "Assist tools implementation: Eraser: Removes any single number from the grid (max 5 uses per game)",
+              points: 5,
+              ru: "Инструменты помощи: Ластик - удаляет любое число из сетки (макс. 5 раз за игру)",
+            },
+          ],
+        },
+        {
+          name: "Game Grid & Number Generation",
+          points: 32,
+          tasks: [
+            {
+              name: "Classic mode - sequential placement: Numbers 1-19 (excluding 0) in correct order",
+              points: 9,
+              ru: "Классический режим - последовательное размещение: Числа 1-19 в правильном порядке",
+            },
+            {
+              name: "Random mode - random placement: Numbers 1-19 (excluding 0) placed randomly",
+              points: 9,
+              ru: "Случайный режим - случайное размещение: Числа 1-19 размещены случайно",
+            },
+            {
+              name: "Chaotic mode - 27 numbers: Exactly 27 random numbers from 1-9",
+              points: 9,
+              ru: "Хаотичный режим - 27 чисел: Ровно 27 случайных чисел от 1 до 9",
+            },
+            {
+              name: "Number regeneration: Correct number generation according to the current mode",
+              points: 5,
+              ru: "Регенерация чисел: Корректная генерация чисел согласно текущему режиму",
+            },
+          ],
+        },
+        {
+          name: "User Interface Components",
+          points: 66,
+          tasks: [
+            {
+              name: "Start screen - title display: Game title prominently shown",
+              points: 4,
+              ru: "Стартовый экран - заголовок: Название игры prominently показано",
+            },
+            {
+              name: "Start screen - author credit: GitHub link displayed and functional",
+              points: 4,
+              ru: "Стартовый экран - автор: GitHub ссылка отображается и работает",
+            },
+            {
+              name: "Start screen - mode selection: Three mode buttons functional",
+              points: 4,
+              ru: "Стартовый экран - выбор режима: Три кнопки режимов работают",
+            },
+            {
+              name: "Game screen - grid display: Initial grid properly rendered",
+              points: 6,
+              ru: "Игровой экран - сетка: Начальная сетка корректно отображается",
+            },
+            {
+              name: "Game screen - score display: Current and target score shown",
+              points: 5,
+              ru: "Игровой экран - очки: Текущие и целевые очки отображаются",
+            },
+            {
+              name: "Game screen - timer display: MM:SS format counting from start",
+              points: 5,
+              ru: "Игровой экран - таймер: Формат ММ:СС отсчитывает с начала",
+            },
+            {
+              name: "Control buttons: Reset button: Restarts the current game in the same mode with fresh numbers",
+              points: 5,
+              ru: "Кнопки управления: Сброс - перезапускает игру в том же режиме с новыми числами",
+            },
+            {
+              name: "Control buttons: Save game button: Preserves current game state (grid, score, timer, mode, undo history, assist tools uses)",
+              points: 5,
+              ru: "Кнопки управления: Сохранить - сохраняет текущее состояние игры",
+            },
+            {
+              name: "Control buttons: Continue game button: Loads a previously saved game state",
+              points: 5,
+              ru: "Кнопки управления: Продолжить - загружает ранее сохраненную игру",
+            },
+            {
+              name: "Assist tools UI: All 5 tools displayed with usage counters",
+              points: 5,
+              ru: "Интерфейс инструментов помощи: Все 5 инструментов отображаются со счетчиками",
+            },
+            {
+              name: "Settings panel: Sound toggle(s) for sound effects",
+              points: 3,
+              ru: "Панель настроек: Переключатель звуковых эффектов",
+            },
+            {
+              name: "Settings panel: Theme switching between light and dark modes",
+              points: 3,
+              ru: "Панель настроек: Переключение между светлой и темной темами",
+            },
+            {
+              name: "Results screen: Statistics: Current game score, completion time, win/loss outcome",
+              points: 5,
+              ru: "Экран результатов: Статистика - очки, время, результат победы/поражения",
+            },
+            {
+              name: "Results screen: High scores table: Latest 5 games sorted by time",
+              points: 4,
+              ru: "Экран результатов: Таблица рекордов - последние 5 игр отсортированы по времени",
+            },
+            {
+              name: "Screen navigation: Proper transitions between all screens",
+              points: 3,
+              ru: "Навигация по экранам: Корректные переходы между всеми экранами",
+            },
+          ],
+        },
+        {
+          name: "Responsive Design & Browser Support",
+          points: 25,
+          tasks: [
+            {
+              name: "Proper display and touch functionality within 380px ≤ width ≤ 1280px viewport range: for desktop and mobile devices",
+              points: 20,
+              ru: "Корректное отображение и touch-функциональность в диапазоне 380px-1280px: для ПК и мобильных устройств",
+            },
+            {
+              name: "Chrome browser support: Proper implemented functionality in latest Chrome",
+              points: 5,
+              ru: "Поддержка Chrome: Корректная работа в последней версии Chrome",
+            },
+          ],
+        },
+        {
+          name: "Game State Management",
+          points: 32,
+          tasks: [
+            {
+              name: "Game initialization logic: Proper setup for each game mode",
+              points: 7,
+              ru: "Логика инициализации игры: Корректная настройка для каждого режима",
+            },
+            {
+              name: "Cell selection mechanism: Click/tap selection and deselection",
+              points: 6,
+              ru: "Механизм выбора ячеек: Выбор и отмена выбора кликом/тапом",
+            },
+            {
+              name: "Move validation: Pair checking and success/failure feedback",
+              points: 7,
+              ru: "Проверка ходов: Проверка пар и обратная связь об успехе/неудаче",
+            },
+            {
+              name: "Grid updates: Proper cell clearing and number positions",
+              points: 6,
+              ru: "Обновление сетки: Корректная очистка ячеек и позиций чисел",
+            },
+            {
+              name: "Timer accuracy: Precise MM:SS countdown functionality",
+              points: 6,
+              ru: "Точность таймера: Точный отсчет времени в формате ММ:СС",
+            },
+          ],
+        },
+        {
+          name: "Audio & Visual Feedback",
+          points: 25,
+          tasks: [
+            {
+              name: "Cell selection sounds: Audio feedback for cell interactions",
+              points: 4,
+              ru: "Звуки выбора ячеек: Звуковая обратная связь при взаимодействии",
+            },
+            {
+              name: "Valid/invalid pair sounds: Sounds for correct/invalid pair matches",
+              points: 3,
+              ru: "Звуки правильных/неправильных пар: Звуки для корректных/некорректных совпадений",
+            },
+            {
+              name: "Win/lose sounds: Sounds for winning/losing the game",
+              points: 3,
+              ru: "Звуки победы/поражения: Звуки при выигрыше/проигрыше",
+            },
+            {
+              name: "Visual cell highlighting: Selected cells clearly indicated",
+              points: 5,
+              ru: "Визуальное выделение ячеек: Выбранные ячейки четко обозначены",
+            },
+            {
+              name: "Animation effects: Smooth transitions and visual feedback",
+              points: 5,
+              ru: "Анимации: Плавные переходы и визуальная обратная связь",
+            },
+            {
+              name: "Theme switching: Complete light/dark mode implementation",
+              points: 5,
+              ru: "Переключение тем: Полная реализация светлой/темной тем",
+            },
+          ],
+        },
+        {
+          name: "Data Persistence & Settings",
+          points: 20,
+          tasks: [
+            {
+              name: "Game state storage: Grid, score, timer, mode, undo history, assist tools uses saved and can be resumed on page reload",
+              points: 10,
+              ru: "Сохранение состояния игры: Сетка, очки, таймер, режим, история отмен сохраняются и восстанавливаются при перезагрузке",
+            },
+            {
+              name: "Settings persistence: Audio and theme preferences saved",
+              points: 5,
+              ru: "Сохранение настроек: Настройки звука и темы сохраняются",
+            },
+            {
+              name: "High scores table: Latest 5 games sorted by time stored and retrieved",
+              points: 5,
+              ru: "Таблица рекордов: Последние 5 игр отсортированы по времени и сохраняются",
+            },
+          ],
+        },
+        {
+          name: "Code Quality & Functionality",
+          points: 15,
+          tasks: [
+            {
+              name: "Error handling: No JavaScript errors in browser console",
+              points: 5,
+              ru: "Обработка ошибок: Отсутствие JavaScript ошибок в консоли браузера",
+            },
+          ],
+        },
+        {
+          name: "Bonus",
+          points: 10,
+          tasks: [
+            {
+              name: "Bonus feature implemented",
+              points: 10,
+              ru: "Бонусная функция реализована",
+            },
+          ],
+        },
+      ];
+
+      // Initialize the tracker
+      function initTracker() {
+        const container = document.getElementById("categoriesContainer");
+
+        tasksData.forEach((category, categoryIndex) => {
+          const categoryDiv = document.createElement("div");
+          categoryDiv.className = "category";
+
+          const completedPoints = getCategoryCompletedPoints(categoryIndex);
+
+          const header = document.createElement("div");
+          header.className = "category-header";
+          header.innerHTML = `
+                    <span>${category.name}</span>
+                    <span class="category-score">${completedPoints}/${category.points}</span>
+                `;
+
+          const content = document.createElement("div");
+          content.className = "category-content";
+
+          category.tasks.forEach((task, taskIndex) => {
+            const taskDiv = document.createElement("div");
+            taskDiv.className = "task";
+
+            const completionPercentage = getTaskCompletion(
+              categoryIndex,
+              taskIndex
+            );
+            const earnedPoints = Math.round(
+              task.points * (completionPercentage / 100)
+            );
+
+            const taskMain = document.createElement("div");
+            taskMain.className = "task-main";
+
+            const taskText = document.createElement("div");
+            taskText.className = "task-text";
+
+            const englishText = document.createElement("div");
+            englishText.className = "english-text";
+            englishText.textContent = task.name;
+
+            const russianText = document.createElement("div");
+            russianText.className = "russian-text";
+            russianText.textContent = task.ru;
+
+            taskText.appendChild(englishText);
+            taskText.appendChild(russianText);
+
+            const taskControls = document.createElement("div");
+            taskControls.className = "task-controls";
+
+            // Slider
+            const sliderContainer = document.createElement("div");
+            sliderContainer.className = "completion-slider";
+            sliderContainer.title =
+              "Кликните для установки процента выполнения";
+
+            const sliderFill = document.createElement("div");
+            sliderFill.className = "completion-fill";
+            sliderFill.style.width = `${completionPercentage}%`;
+
+            const percentageDisplay = document.createElement("div");
+            percentageDisplay.className = "completion-percentage";
+            percentageDisplay.textContent = `${completionPercentage}%`;
+
+            // Points info
+            const pointsInfo = document.createElement("div");
+            pointsInfo.className = "points-info";
+            pointsInfo.textContent = `${earnedPoints}/${task.points}`;
+
+            sliderContainer.appendChild(sliderFill);
+            taskControls.appendChild(sliderContainer);
+            taskControls.appendChild(percentageDisplay);
+            taskControls.appendChild(pointsInfo);
+
+            taskMain.appendChild(taskText);
+            taskMain.appendChild(taskControls);
+            taskDiv.appendChild(taskMain);
+
+            // Slider click event
+            sliderContainer.addEventListener("click", function (e) {
+              const rect = this.getBoundingClientRect();
+              const clickX = e.clientX - rect.left;
+              const percentage = Math.min(
+                100,
+                Math.max(0, Math.round((clickX / rect.width) * 100))
+              );
+              const roundedPercentage = Math.round(percentage / 25) * 25;
+
+              setTaskCompletion(categoryIndex, taskIndex, roundedPercentage);
+              sliderFill.style.width = `${roundedPercentage}%`;
+              percentageDisplay.textContent = `${roundedPercentage}%`;
+
+              const newEarnedPoints = Math.round(
+                task.points * (roundedPercentage / 100)
+              );
+              pointsInfo.textContent = `${newEarnedPoints}/${task.points}`;
+
+              updateTaskVisualState(taskDiv, roundedPercentage);
+              updateProgress();
+              updateCategoryScore(categoryIndex);
+            });
+
+            updateTaskVisualState(taskDiv, completionPercentage);
+            content.appendChild(taskDiv);
+          });
+
+          categoryDiv.appendChild(header);
+          categoryDiv.appendChild(content);
+          container.appendChild(categoryDiv);
+
+          header.addEventListener("click", function () {
+            categoryDiv.classList.toggle("expanded");
+          });
+
+          if (categoryIndex === 0) {
+            categoryDiv.classList.add("expanded");
+          }
+        });
+
+        updateProgress();
+      }
+
+      function getTaskCompletion(categoryIndex, taskIndex) {
+        const saved = localStorage.getItem(
+          `task_${categoryIndex}_${taskIndex}_completion`
+        );
+        return saved ? parseInt(saved) : 0;
+      }
+
+      function setTaskCompletion(categoryIndex, taskIndex, percentage) {
+        localStorage.setItem(
+          `task_${categoryIndex}_${taskIndex}_completion`,
+          percentage.toString()
+        );
+      }
+
+      function updateTaskVisualState(taskDiv, percentage) {
+        taskDiv.classList.remove("completed", "partially-completed");
+
+        if (percentage === 100) {
+          taskDiv.classList.add("completed");
+        } else if (percentage > 0) {
+          taskDiv.classList.add("partially-completed");
+        }
+      }
+
+      function getCategoryCompletedPoints(categoryIndex) {
+        let points = 0;
+        tasksData[categoryIndex].tasks.forEach((task, taskIndex) => {
+          const completion = getTaskCompletion(categoryIndex, taskIndex);
+          points += Math.round(task.points * (completion / 100));
+        });
+        return points;
+      }
+
+      function updateProgress() {
+        let totalPoints = 0;
+        let completedPoints = 0;
+
+        tasksData.forEach((category, categoryIndex) => {
+          totalPoints += category.points;
+          completedPoints += getCategoryCompletedPoints(categoryIndex);
+        });
+
+        const percentage = Math.round((completedPoints / totalPoints) * 100);
+
+        document.getElementById("progressFill").style.width = `${percentage}%`;
+        document.getElementById(
+          "progressText"
+        ).textContent = `${completedPoints}/${totalPoints} points (${percentage}%)`;
+      }
+
+      function updateCategoryScore(categoryIndex) {
+        const categoryDivs = document.querySelectorAll(".category");
+        const header =
+          categoryDivs[categoryIndex].querySelector(".category-header");
+        const scoreSpan = header.querySelector(".category-score");
+
+        const completedPoints = getCategoryCompletedPoints(categoryIndex);
+        scoreSpan.textContent = `${completedPoints}/${tasksData[categoryIndex].points}`;
+      }
+
+      document.getElementById("saveBtn").addEventListener("click", function () {
+        alert("Прогресс сохранен автоматически!");
+      });
+
+      document
+        .getElementById("resetBtn")
+        .addEventListener("click", function () {
+          if (confirm("Сбросить весь прогресс?")) {
+            localStorage.clear();
+            location.reload();
+          }
+        });
+
+      document
+        .getElementById("exportBtn")
+        .addEventListener("click", function () {
+          let exportText = "Progress Tracker - Экспорт данных\n";
+          exportText += "================================\n\n";
+
+          let totalCompleted = 0;
+          let totalPoints = 0;
+
+          tasksData.forEach((category, categoryIndex) => {
+            const completedPoints = getCategoryCompletedPoints(categoryIndex);
+            totalCompleted += completedPoints;
+            totalPoints += category.points;
+
+            exportText += `${category.name}: ${completedPoints}/${category.points} points\n`;
+
+            category.tasks.forEach((task, taskIndex) => {
+              const completion = getTaskCompletion(categoryIndex, taskIndex);
+              const earnedPoints = Math.round(task.points * (completion / 100));
+
+              if (completion === 100) {
+                exportText += `  ✅ ${task.name} (${earnedPoints}/${task.points} pts)\n`;
+              } else if (completion > 0) {
+                exportText += `  🔄 ${task.name} - ${completion}% (${earnedPoints}/${task.points} pts)\n`;
+              } else {
+                exportText += `  ⭕ ${task.name} (0/${task.points} pts)\n`;
+              }
+            });
+
+            exportText += "\n";
+          });
+
+          exportText += `Общий прогресс: ${totalCompleted}/${totalPoints} points (${Math.round(
+            (totalCompleted / totalPoints) * 100
+          )}%)`;
+
+          const blob = new Blob([exportText], { type: "text/plain" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "progress_export.txt";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        });
+
+      document.addEventListener("DOMContentLoaded", initTracker);
+    </script>
+  </body>
+</html>
